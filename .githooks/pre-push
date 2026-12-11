@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#
+# Runs the CI checks locally before every push.
+# Enable once per clone: git config core.hooksPath .githooks
+# Bypass in an emergency: git push --no-verify
+
+set -euo pipefail
+
+exec "$(git rev-parse --show-toplevel)/scripts/code_quality.sh"

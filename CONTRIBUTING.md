@@ -6,9 +6,12 @@
 git clone https://github.com/mkoepf/ghcrctl.git
 cd ghcrctl
 go build -o ghcrctl .
+git config core.hooksPath .githooks
 ```
 
-Requires Go 1.23 or later.
+Requires the Go version from `go.mod`. With `GOTOOLCHAIN=auto` (the default), the `go` command downloads it.
+
+The last command enables the `pre-push` hook. It runs all CI checks locally before every push (see [Code Quality Requirements](#code-quality-requirements)).
 
 ## Development Guideline
 
@@ -56,12 +59,20 @@ Before submitting:
 - `trivy` - No filesystem vulnerabilities
 - All tests pass with no skips
 
-There is a Mac-tested convenience script for running all these checks:
+`scripts/code_quality.sh` runs the same checks as `.github/workflows/ci.yml` on your OS. The `pre-push` hook calls it:
 
 ```bash
-# Full quality checks (format, vet, tests, security scans)
+# Full quality checks (format, vet, build, tests, mutating tests, security scans)
 ./scripts/code_quality.sh
+
+# Skip the mutating tests, which push to ghcr.io (CI still runs them)
+SKIP_MUTATING=1 ./scripts/code_quality.sh
 ```
+
+- `GITHUB_TOKEN` falls back to `gh auth token`.
+- `govulncheck`, `gosec` and `gocovmerge` run via `go run`, no install needed.
+- Trivy uses a `trivy` binary, a usable Docker daemon or rootless Podman, in that order.
+- The macOS and Windows legs of the CI matrix only run in CI.
 
 ## Commit Messages
 
@@ -73,7 +84,7 @@ There is a Mac-tested convenience script for running all these checks:
 1. Fork the repository
 2. Create a feature branch from `main`
 3. Make your changes
-4. Ensure the pipeline passes (you can test this locally with `./scripts/code_quality.sh` 
+4. Ensure the pipeline passes (the `pre-push` hook runs `./scripts/code_quality.sh` locally)
 5. Submit a PR with a clear description of the changes
 
 ## Reporting Issues

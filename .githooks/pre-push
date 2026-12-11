@@ -3,7 +3,13 @@
 # Runs the CI checks locally before every push.
 # Enable once per clone: git config core.hooksPath .githooks
 # Bypass in an emergency: git push --no-verify
+#
+# The mutating tests create and delete real packages on ghcr.io and take
+# minutes, so the hook skips them by default; CI always runs them.
+# Include them when changing delete or tag code: SKIP_MUTATING=0 git push
 
 set -euo pipefail
+
+export SKIP_MUTATING="${SKIP_MUTATING:-1}"
 
 exec "$(git rev-parse --show-toplevel)/scripts/code_quality.sh"

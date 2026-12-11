@@ -10,6 +10,11 @@ jobs:
   cleanup:
     name: Delete Orphaned Ephemeral Packages
     runs-on: ubuntu-latest
+    # Shares the group with the mutating tests in ci.yml so the cleanup never
+    # deletes ephemeral packages of a test that is still running.
+    concurrency:
+      group: ghcr-mutating-tests
+      queue: max
     permissions:
       packages: write
 

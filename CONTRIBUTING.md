@@ -67,7 +67,12 @@ Before submitting:
 
 # Skip the mutating tests, which push to ghcr.io (CI still runs them)
 SKIP_MUTATING=1 ./scripts/code_quality.sh
+
+# The pre-push hook skips the mutating tests by default; include them with
+SKIP_MUTATING=0 git push
 ```
+
+In CI, all jobs that run mutating tests share the concurrency group `ghcr-mutating-tests` with `queue: max`. That includes the weekly ephemeral package cleanup. They never run in parallel across branches, and waiting jobs are not cancelled.
 
 - `GITHUB_TOKEN` falls back to `gh auth token`.
 - `govulncheck`, `gosec` and `gocovmerge` run via `go run`, no install needed.

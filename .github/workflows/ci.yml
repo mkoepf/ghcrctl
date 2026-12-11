@@ -19,9 +19,12 @@ on:
       - '.gitignore'
       - 'docs/**'
 
-# Serialize CI per ref so back-to-back merges don't run mutating tests in
-# parallel. Multiple parallel runs exhausted both the GHCR push rate limit
-# (2000/min) and the GitHub Actions installation API rate limit (5000/hr).
+# Serialize CI per ref so back-to-back merges don't run in parallel.
+# Multiple parallel runs exhausted both the ghcr.io rate limits (GitHub does
+# not document them) and the REST API limit for GITHUB_TOKEN, which is 1,000
+# requests per hour per repository, shared by all jobs of this repository.
+# Mutating tests are additionally serialized across all refs by the job-level
+# group ghcr-mutating-tests.
 # On main, queue subsequent runs so each commit still gets a result; on PR
 # branches, cancel superseded runs to save resources.
 concurrency:
@@ -60,6 +63,12 @@ jobs:
       contents: read
       packages: write
     runs-on: ${{ matrix.os }}
+    # The ubuntu leg runs the mutating tests, so it joins the global
+    # ghcr-mutating-tests group (see test-mutating); the other legs only
+    # read from ghcr.io and get a group of their own.
+    concurrency:
+      group: ${{ matrix.os == 'ubuntu-latest' && 'ghcr-mutating-tests' || format('ci-test-{0}-{1}', github.ref, matrix.os) }}
+      queue: max
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -171,6 +180,12 @@ jobs:
       contents: read
       packages: write
     runs-on: ${{ matrix.os }}
+    # One global group across all refs and workflows: mutating tests never
+    # run in parallel against ghcr.io, not even from different branches.
+    # queue: max lets up to 100 jobs wait instead of cancelling the pending one.
+    concurrency:
+      group: ghcr-mutating-tests
+      queue: max
     strategy:
       # ubuntu-latest mutating tests already run in the `test` job for coverage.
       # Running them twice in parallel against ghcr.io exceeds the 2000/min push

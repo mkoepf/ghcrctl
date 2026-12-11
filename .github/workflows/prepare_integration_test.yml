@@ -157,7 +157,14 @@ jobs:
           DIGEST: ${{ steps.push-cosign.outputs.digest }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ inputs.image_prefix }}-cosign-signed
         run: |
-          cosign sign --yes "${IMAGE}@${DIGEST}"
+          # The public Rekor log intermittently rejects writes ("giving up after
+          # 4 attempt(s)"); retry with backoff instead of failing the fixture run.
+          for attempt in 1 2 3 4 5; do
+            cosign sign --yes "${IMAGE}@${DIGEST}" && break
+            [ "$attempt" -eq 5 ] && exit 1
+            echo "cosign failed (attempt $attempt), retrying in $((attempt * 30))s..."
+            sleep $((attempt * 30))
+          done
 
       # Create SBOM attestation with cosign
       - name: Generate SBOM for cosign attestation
@@ -191,7 +198,14 @@ jobs:
           DIGEST: ${{ steps.push-cosign.outputs.digest }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ inputs.image_prefix }}-cosign-signed
         run: |
-          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE}@${DIGEST}"
+          # The public Rekor log intermittently rejects writes ("giving up after
+          # 4 attempt(s)"); retry with backoff instead of failing the fixture run.
+          for attempt in 1 2 3 4 5; do
+            cosign attest --yes --type spdxjson --predicate sbom.spdx.json "${IMAGE}@${DIGEST}" && break
+            [ "$attempt" -eq 5 ] && exit 1
+            echo "cosign failed (attempt $attempt), retrying in $((attempt * 30))s..."
+            sleep $((attempt * 30))
+          done
 
       # Build and push image 6: Cosign vuln-scan + VEX attestations
       - name: Build and push test image 6 (for cosign vuln/vex)
@@ -240,7 +254,14 @@ jobs:
           DIGEST: ${{ steps.push-cosign-vuln.outputs.digest }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ inputs.image_prefix }}-cosign-vuln
         run: |
-          cosign attest --yes --type vuln --predicate vuln-scan.json "${IMAGE}@${DIGEST}"
+          # The public Rekor log intermittently rejects writes ("giving up after
+          # 4 attempt(s)"); retry with backoff instead of failing the fixture run.
+          for attempt in 1 2 3 4 5; do
+            cosign attest --yes --type vuln --predicate vuln-scan.json "${IMAGE}@${DIGEST}" && break
+            [ "$attempt" -eq 5 ] && exit 1
+            echo "cosign failed (attempt $attempt), retrying in $((attempt * 30))s..."
+            sleep $((attempt * 30))
+          done
 
       # Create VEX attestation
       - name: Generate VEX document for cosign attestation
@@ -275,7 +296,14 @@ jobs:
           DIGEST: ${{ steps.push-cosign-vuln.outputs.digest }}
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ inputs.image_prefix }}-cosign-vuln
         run: |
-          cosign attest --yes --type openvex --predicate vex.json "${IMAGE}@${DIGEST}"
+          # The public Rekor log intermittently rejects writes ("giving up after
+          # 4 attempt(s)"); retry with backoff instead of failing the fixture run.
+          for attempt in 1 2 3 4 5; do
+            cosign attest --yes --type openvex --predicate vex.json "${IMAGE}@${DIGEST}" && break
+            [ "$attempt" -eq 5 ] && exit 1
+            echo "cosign failed (attempt $attempt), retrying in $((attempt * 30))s..."
+            sleep $((attempt * 30))
+          done
 
       - name: Summary
         run: |

@@ -19,6 +19,9 @@ on:
         required: false
         type: string
         default: '10'
+    secrets:
+      GHCR_CLEANUP_TOKEN:
+        required: false
 
 jobs:
   cleanup:
@@ -35,12 +38,20 @@ jobs:
     steps:
       - name: Delete ephemeral packages
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # GITHUB_TOKEN cannot list the packages of a user namespace
+          # (HTTP 400 "Invalid argument"), so this needs a classic PAT with
+          # read:packages and delete:packages.
+          GH_TOKEN: ${{ secrets.GHCR_CLEANUP_TOKEN }}
           OWNER: ${{ github.repository_owner }}
           # The age threshold protects packages of mutating tests that run
           # outside CI (e.g. locally), which the concurrency group cannot see.
           MIN_AGE_MINUTES: ${{ inputs.min_age_minutes || '10' }}
         run: |
+          if [ -z "${GH_TOKEN}" ]; then
+            echo "::warning::Secret GHCR_CLEANUP_TOKEN is not set (or not available to this run). Skipping cleanup of ghcrctl-ephemeral-* packages."
+            exit 0
+          fi
+
           echo "Looking for ghcrctl-ephemeral-* packages older than ${MIN_AGE_MINUTES} minutes..."
 
           packages=$(gh api --paginate "/users/${OWNER}/packages?package_type=container&per_page=100" \

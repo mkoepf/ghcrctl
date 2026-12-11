@@ -309,3 +309,5 @@ jobs:
     permissions:
       packages: write
     uses: ./.github/workflows/cleanup-ephemeral.yml
+    secrets:
+      GHCR_CLEANUP_TOKEN: ${{ secrets.GHCR_CLEANUP_TOKEN }}

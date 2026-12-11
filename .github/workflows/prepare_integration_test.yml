@@ -327,3 +327,28 @@ jobs:
           echo "# View graph for multiarch with SBOM and provenance" >> $GITHUB_STEP_SUMMARY
           echo "ghcrctl graph ${{ inputs.image_prefix }}-with-sbom" >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+      # Each run supersedes the previous fixture images: their indexes,
+      # platform manifests and attestations stay behind as untagged versions.
+      # Prune them with ghcrctl itself. --older-than 1h guarantees that the
+      # versions pushed by this run are never selected, even if graph
+      # discovery fails and cannot protect their children.
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Prune superseded fixture versions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ env.IMAGE_NAMESPACE }}
+          PREFIX: ${{ inputs.image_prefix }}
+        run: |
+          go build -o ghcrctl .
+          for suffix in no-sbom with-sbom with-sbom-no-provenance no-sbom-no-provenance cosign-signed cosign-vuln; do
+            pkg="${OWNER}/${PREFIX}-${suffix}"
+            echo "::group::${pkg}"
+            ./ghcrctl delete version "${pkg}" --untagged --older-than 1h --dry-run
+            ./ghcrctl delete version "${pkg}" --untagged --older-than 1h --force
+            echo "::endgroup::"
+          done

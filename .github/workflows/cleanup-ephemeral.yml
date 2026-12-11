@@ -5,13 +5,27 @@ on:
     # Run weekly on Sundays at midnight UTC
     - cron: '0 0 * * 0'
   workflow_dispatch:
+    inputs:
+      min_age_minutes:
+        description: 'Only delete packages created at least this many minutes ago'
+        required: false
+        default: '10'
+  # Called at the end of ci.yml so orphans of aborted test runs are removed
+  # right away instead of lingering until the weekly run.
+  workflow_call:
+    inputs:
+      min_age_minutes:
+        description: 'Only delete packages created at least this many minutes ago'
+        required: false
+        type: string
+        default: '10'
 
 jobs:
   cleanup:
     name: Delete Orphaned Ephemeral Packages
     runs-on: ubuntu-latest
     # Shares the group with the mutating tests in ci.yml so the cleanup never
-    # deletes ephemeral packages of a test that is still running.
+    # deletes ephemeral packages of a CI test that is still running.
     concurrency:
       group: ghcr-mutating-tests
       queue: max
@@ -22,12 +36,17 @@ jobs:
       - name: Delete ephemeral packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          # The age threshold protects packages of mutating tests that run
+          # outside CI (e.g. locally), which the concurrency group cannot see.
+          MIN_AGE_MINUTES: ${{ inputs.min_age_minutes || '10' }}
         run: |
-          echo "Looking for orphaned ghcrctl-ephemeral-* packages..."
+          echo "Looking for ghcrctl-ephemeral-* packages older than ${MIN_AGE_MINUTES} minutes..."
 
-          # List all container packages for the repository owner
-          packages=$(gh api /users/${{ github.repository_owner }}/packages?package_type=container \
-            --jq '.[] | select(.name | startswith("ghcrctl-ephemeral-")) | .name' 2>/dev/null || echo "")
+          packages=$(gh api --paginate "/users/${OWNER}/packages?package_type=container&per_page=100" \
+            --jq ".[] | select(.name | startswith(\"ghcrctl-ephemeral-\"))
+                      | select((.created_at | fromdateiso8601) < (now - ${MIN_AGE_MINUTES} * 60))
+                      | .name")
 
           if [ -z "$packages" ]; then
             echo "No ephemeral packages found."
@@ -38,11 +57,10 @@ jobs:
           echo "$packages"
           echo ""
 
-          # Delete each ephemeral package
           echo "$packages" | while read -r pkg; do
             if [ -n "$pkg" ]; then
               echo "Deleting package: $pkg"
-              gh api --method DELETE "/users/${{ github.repository_owner }}/packages/container/$pkg" || \
+              gh api --method DELETE "/users/${OWNER}/packages/container/$pkg" || \
                 echo "  Warning: Failed to delete $pkg (may already be deleted)"
             fi
           done

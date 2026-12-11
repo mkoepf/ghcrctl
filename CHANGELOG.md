@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-11
+
+### Security
+- Build with Go 1.27.5; Go 1.25 is end of life and its standard library has known vulnerabilities
+- Update `golang.org/x/sys` to v0.44.0 (GO-2026-5024)
+
+### Changed
+- Update dependencies (`oras-go` v2.6.2, `testify` v1.12.1) and CI actions
+
 ## [0.1.0] - 2025-12-05
 
 ### Added
